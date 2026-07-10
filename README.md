@@ -67,22 +67,6 @@ El proveedor de identidad es **Keycloak** y se usa el flujo **Authorization Code
 - Soporta Authorization Code, PKCE, JWKS y logout de sesión.
 - Facilita explicar el flujo completo sin implementar un servidor OAuth propio.
 
-## Docker de Keycloak
-
-Keycloak corre en Docker para simplificar la demo y dejar el arranque reproducible.
-
-```bash
-docker compose -f docker-compose.keycloak.yml up -d
-```
-
-Luego abre:
-
-```txt
-http://localhost:8080
-```
-
-Usa las credenciales de administrador definidas en el compose, crea el realm y el client, y copia el nuevo `client secret` generado por Keycloak. Ese valor se pega en tu archivo `.env`.
-
 ## Variables de entorno OAuth
 
 ```env
@@ -94,7 +78,62 @@ KEYCLOAK_REDIRECT_URI=http://localhost:8000/api/auth/oidc/callback
 KEYCLOAK_SCOPE=openid email profile
 ```
 
-## Instalación y ejecución
+## 1. Levantar Keycloak con Docker
+
+La forma recomendada en este proyecto es levantar Keycloak con Docker para simplificar la demo y repetir el entorno en cualquier máquina.
+
+### Levantar el contenedor
+
+```bash
+docker compose -f docker-compose.keycloak.yml up -d
+```
+
+Esto levanta Keycloak en `http://localhost:8080` con un volumen persistente para los datos del entorno de desarrollo. La primera vez ya queda creado el usuario administrador definido en el compose.
+
+Deja ese contenedor corriendo; Flask correrá en otra terminal/puerto (8000) como siempre.
+
+## 2. Crear el Realm y el Client
+
+1. Entra a `http://localhost:8080` y accede al **Admin Console** con el usuario administrador (que están en el docker-compose.keycloak.yml)
+2. Arriba a la izquierda, donde dice "master", crea un **Realm** nuevo llamado `estacion-pedidos`.
+3. Dentro del realm, ve a **Clients → Create client**:
+   - **Client ID:** `estacion-pedidos-api`
+   - **Client type:** OpenID Connect
+   - Siguiente →
+   - **Client authentication:** ON (esto lo hace "confidencial", con client secret)
+   - **Authorization Code Flow:** habilitado (Standard flow)
+   - **Direct access grants:** puedes dejarlo habilitado para pruebas
+   - Siguiente →
+   - **Valid redirect URIs:** `http://localhost:8000/api/auth/oidc/callback`
+   - **Web origins:** `http://localhost:8000`
+   - Guardar.
+4. Ve a la pestaña **Credentials** del client recién creado y copia el **Client secret**.
+5. (Opcional) Ve a **Realm settings → General → Endpoints → OpenID Endpoint Configuration** para ver el documento de descubrimiento OIDC del realm.
+
+## 3. Crear un usuario de prueba
+
+1. En el menú lateral, ve a **Users → Add user**.
+2. Completa `Username`, `Email` (marca "Email verified" en ON) y guarda.
+3. Ve a la pestaña **Credentials** del usuario → **Set password** → define una contraseña y desactiva "Temporary" para no forzar el cambio en el primer login.
+
+## 4. Variables de entorno
+
+Crea un archivo `.env` en la raíz del proyecto a partir de `.env.example` y reemplaza los valores:
+
+```env
+SECRET_KEY=cambia-esta-clave-por-una-larga-y-segura
+KEYCLOAK_SERVER_URL=http://localhost:8080
+KEYCLOAK_REALM=estacion-pedidos
+KEYCLOAK_CLIENT_ID=estacion-pedidos-api
+KEYCLOAK_CLIENT_SECRET=PEGA_AQUI_EL_CLIENT_SECRET_COPIADO_EN_EL_PASO_2
+KEYCLOAK_REDIRECT_URI=http://localhost:8000/api/auth/oidc/callback
+KEYCLOAK_SCOPE=openid email profile
+OAUTH_DEFAULT_ROLE_ID=2
+```
+
+## 5. Flujo web
+
+1. Arranca Keycloak (`bin/kc.sh start-dev`) y luego ejecutas:
 
 ```bash
 python -m venv venv
@@ -105,7 +144,28 @@ python -m app.seed
 python run.py
 ```
 
-Si ya levantaste Keycloak con Docker, completa en `.env` el `KEYCLOAK_CLIENT_SECRET` nuevo que te genere el client.
+2. Entra a la aplicación:
+
+```txt
+http://localhost:8000/app
+```
+
+3. Presiona **Continuar con Keycloak**.
+4. Keycloak muestra su propia pantalla de login; el usuario se autentica con el usuario de prueba creado en el paso 3.
+5. Keycloak redirige al callback:
+
+```txt
+GET /api/auth/oidc/callback
+```
+
+6. Flask valida el `id_token`, crea/actualiza el usuario local, genera el Bearer token local y redirige al frontend:
+
+```txt
+/app#access_token=<TOKEN_LOCAL>&token_type=Bearer&auth=ok
+```
+
+7. Vue guarda el token en `localStorage` y consume los endpoints protegidos.
+
 
 ## Accesos
 
@@ -164,13 +224,6 @@ GET  /api/sunat/comprobantes
 POST /api/sunat/comprobantes
 POST /api/sunat/pedidos/<id_pedido>/boleta
 POST /api/sunat/pedidos/<id_pedido>/factura
-```## Qué decir en la demo
-
-## Pruebas
-
-```bash
-pytest -q
-```
 
 ## Frontend Vue.js
 
