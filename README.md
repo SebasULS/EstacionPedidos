@@ -224,6 +224,7 @@ GET  /api/sunat/comprobantes
 POST /api/sunat/comprobantes
 POST /api/sunat/pedidos/<id_pedido>/boleta
 POST /api/sunat/pedidos/<id_pedido>/factura
+```
 
 ## Frontend Vue.js
 
