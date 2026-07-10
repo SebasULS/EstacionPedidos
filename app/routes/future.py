@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
+from app.auth import token_required
 
 from app.nosql_logger import log_event
 
@@ -7,6 +8,7 @@ future_bp = Blueprint("future", __name__, url_prefix="/api/trabajos-futuros")
 
 
 @future_bp.get("")
+@token_required
 def list_future_work():
     return jsonify({
         "trabajos_futuros": [

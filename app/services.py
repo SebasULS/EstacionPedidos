@@ -1,5 +1,5 @@
 from typing import Any
-
+from flask import g                         
 from app.db import fetch_all, fetch_one, row_to_dict, rows_to_dicts, transaction
 from app.errors import ApiError
 from app.nosql_logger import log_event
@@ -13,9 +13,11 @@ def create_order(payload: dict[str, Any]) -> dict[str, Any]:
     if not items:
         raise ApiError(400, "El pedido debe tener al menos un producto")
 
-    id_usuario = payload.get("id_usuario")
-    if not id_usuario:
-        raise ApiError(400, "id_usuario es obligatorio")
+    if not getattr(g, "current_user", None):
+        raise ApiError(401, "Usuario autenticado requerido")
+    id_usuario = g.current_user["id_usuario"] 
+    
+    payload.pop("id_usuario", None)
 
     metodo_pago = payload.get("metodo_pago")
     if metodo_pago and metodo_pago not in VALID_PAYMENT_METHODS:

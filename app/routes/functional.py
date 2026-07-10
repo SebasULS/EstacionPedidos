@@ -1,28 +1,32 @@
-from flask import Blueprint, jsonify, request
-
+from flask import Blueprint, jsonify, request, g
+from app.auth import token_required          
 from app.services import adjust_inventory, confirm_payment, create_order, order_audit, update_order_status
 
 functional_bp = Blueprint("functional", __name__, url_prefix="/api/funcionalidad")
 
 
 @functional_bp.post("/pedidos")
+@token_required                               
 def create_order_endpoint():
     return jsonify(create_order(request.get_json(silent=True) or {})), 201
 
 
 @functional_bp.patch("/pedidos/<int:id_pedido>/estado")
+@token_required                             
 def update_order_status_endpoint(id_pedido: int):
     payload = request.get_json(silent=True) or {}
     return jsonify(update_order_status(id_pedido, payload.get("estado")))
 
 
 @functional_bp.post("/pedidos/<int:id_pedido>/pago")
+@token_required                             
 def confirm_payment_endpoint(id_pedido: int):
     payload = request.get_json(silent=True) or {}
     return jsonify(confirm_payment(id_pedido, payload.get("metodo_pago"), payload.get("referencia")))
 
 
 @functional_bp.post("/inventario/ajuste")
+@token_required                              
 def adjust_inventory_endpoint():
     payload = request.get_json(silent=True) or {}
     return jsonify(adjust_inventory(
@@ -34,5 +38,6 @@ def adjust_inventory_endpoint():
 
 
 @functional_bp.get("/pedidos/<int:id_pedido>/auditoria")
+@token_required                            
 def order_audit_endpoint(id_pedido: int):
     return jsonify(order_audit(id_pedido))

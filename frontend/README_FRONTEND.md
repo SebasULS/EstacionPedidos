@@ -10,7 +10,7 @@ http://localhost:8000/app
 
 1. El usuario ingresa a `http://localhost:8000/app`.
 2. La interfaz muestra primero la pantalla de autenticación OAuth.
-3. El usuario puede iniciar con Google OAuth o usar el token demo para exposición.
+3. El usuario puede iniciar con KeyCloak o usar el token demo para exposición.
 4. Recién después de tener token Bearer válido se habilita el panel principal.
 
 ## Módulos incluidos
@@ -25,7 +25,7 @@ http://localhost:8000/app
 - Integraciones: trabajos futuros con SUNAT, PedidosYa, Rappi y contabilidad.
 - CRUD API: panel genérico para probar CRUD de todas las tablas.
 - Logs NoSQL: visualización del log JSONL.
-- OAuth: botón de Google OAuth, token demo para exposición y cierre de sesión.
+- OAuth: botón de KeyCloak OAuth, token demo para exposición y cierre de sesión.
 
 ## Archivos principales
 

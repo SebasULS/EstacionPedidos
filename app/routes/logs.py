@@ -1,17 +1,19 @@
 from flask import Blueprint, jsonify, request
-
+from app.auth import token_required
 from app.nosql_logger import log_event, read_logs
 
 logs_bp = Blueprint("logs", __name__, url_prefix="/api/logs")
 
 
 @logs_bp.get("")
+@token_required
 def get_logs():
     limit = min(int(request.args.get("limit", 100)), 500)
     return jsonify({"tipo": "NoSQL JSONL", "total_mostrado": limit, "data": read_logs(limit)})
 
 
 @logs_bp.post("")
+@token_required
 def create_log():
     payload = request.get_json(silent=True) or {}
     doc = log_event(

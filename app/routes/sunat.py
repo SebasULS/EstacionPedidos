@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from flask import Blueprint, jsonify, request
+from app.auth import token_required
 
 from app.db import fetch_all, fetch_one, row_to_dict, transaction
 from app.errors import ApiError
@@ -135,21 +136,25 @@ def _build_payload_from_request(data: dict[str, Any]) -> dict[str, Any]:
 
 
 @sunat_bp.get("/config")
+@token_required
 def config():
     return jsonify(SunatAPI.configuracion())
 
 
 @sunat_bp.get("/ruc/<ruc>")
+@token_required
 def consultar_ruc(ruc):
     return jsonify(SunatAPI.consultar_ruc(ruc))
 
 
 @sunat_bp.get("/dni/<dni>")
+@token_required
 def consultar_dni(dni):
     return jsonify(SunatAPI.consultar_dni(dni))
 
 
 @sunat_bp.get("/comprobantes")
+@token_required
 def listar_comprobantes():
     limit = min(int(request.args.get("limit", 100)), 500)
     offset = max(int(request.args.get("offset", 0)), 0)
@@ -162,6 +167,7 @@ def listar_comprobantes():
 
 
 @sunat_bp.get("/comprobantes/<int:id_comprobante>")
+@token_required
 def obtener_comprobante(id_comprobante: int):
     row = fetch_one("SELECT * FROM comprobantes_electronicos WHERE id_comprobante = ?", (id_comprobante,))
     if not row:
@@ -170,6 +176,7 @@ def obtener_comprobante(id_comprobante: int):
 
 
 @sunat_bp.post("/comprobantes")
+@token_required
 def emitir_comprobante():
     data = request.get_json(silent=True) or {}
     payload = _build_payload_from_request(data)
@@ -179,6 +186,7 @@ def emitir_comprobante():
 
 
 @sunat_bp.post("/pedidos/<int:id_pedido>/boleta")
+@token_required
 def emitir_boleta_desde_pedido(id_pedido: int):
     data = request.get_json(silent=True) or {}
     data["id_pedido"] = id_pedido
@@ -190,6 +198,7 @@ def emitir_boleta_desde_pedido(id_pedido: int):
 
 
 @sunat_bp.post("/pedidos/<int:id_pedido>/factura")
+@token_required
 def emitir_factura_desde_pedido(id_pedido: int):
     data = request.get_json(silent=True) or {}
     data["id_pedido"] = id_pedido
@@ -201,6 +210,7 @@ def emitir_factura_desde_pedido(id_pedido: int):
 
 
 @sunat_bp.post("/boleta")
+@token_required
 def emitir_boleta():
     data = request.get_json(silent=True) or {}
     data["tipo_comprobante"] = "boleta"
@@ -211,6 +221,7 @@ def emitir_boleta():
 
 
 @sunat_bp.post("/factura")
+@token_required
 def emitir_factura():
     data = request.get_json(silent=True) or {}
     data["tipo_comprobante"] = "factura"
@@ -221,6 +232,7 @@ def emitir_factura():
 
 
 @sunat_bp.post("/comprobantes/<int:id_comprobante>/consultar")
+@token_required
 def consultar_comprobante(id_comprobante: int):
     record = fetch_one("SELECT * FROM comprobantes_electronicos WHERE id_comprobante = ?", (id_comprobante,))
     if not record:
@@ -251,6 +263,7 @@ def consultar_comprobante(id_comprobante: int):
 
 
 @sunat_bp.post("/comprobantes/<int:id_comprobante>/anular")
+@token_required
 def anular_comprobante(id_comprobante: int):
     data = request.get_json(silent=True) or {}
     record = fetch_one("SELECT * FROM comprobantes_electronicos WHERE id_comprobante = ?", (id_comprobante,))

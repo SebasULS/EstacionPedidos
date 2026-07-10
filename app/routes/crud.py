@@ -1,5 +1,5 @@
 from flask import Blueprint, jsonify, request
-
+from app.auth import token_required
 from app.db import fetch_all, fetch_one, transaction
 from app.errors import ApiError
 from app.models_meta import TABLES
@@ -32,6 +32,7 @@ def validate_payload(meta: dict, payload: dict, partial: bool = False) -> dict:
 
 
 @crud_bp.get("/<table>")
+@token_required
 def list_records(table: str):
     meta = get_meta(table)
     limit = min(int(request.args.get("limit", 100)), 500)
@@ -43,6 +44,7 @@ def list_records(table: str):
 
 
 @crud_bp.get("/<table>/<int:record_id>")
+@token_required
 def get_record(table: str, record_id: int):
     meta = get_meta(table)
     pk = meta["pk"]
@@ -53,6 +55,7 @@ def get_record(table: str, record_id: int):
 
 
 @crud_bp.post("/<table>")
+@token_required
 def create_record(table: str):
     meta = get_meta(table)
     payload = validate_payload(meta, request.get_json(silent=True) or {}, partial=False)
@@ -72,6 +75,7 @@ def create_record(table: str):
 
 @crud_bp.put("/<table>/<int:record_id>")
 @crud_bp.patch("/<table>/<int:record_id>")
+@token_required
 def update_record(table: str, record_id: int):
     meta = get_meta(table)
     payload = validate_payload(meta, request.get_json(silent=True) or {}, partial=True)
@@ -93,6 +97,7 @@ def update_record(table: str, record_id: int):
 
 
 @crud_bp.delete("/<table>/<int:record_id>")
+@token_required
 def delete_record(table: str, record_id: int):
     meta = get_meta(table)
     pk = meta["pk"]
