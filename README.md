@@ -1,97 +1,123 @@
-# Estación de Pedidos - Backend Flask
+# Estación de Pedidos
 
-Proyecto backend desarrollado en **Flask** para la aplicación Estación de Pedidos. La base principal usa **SQL / SQLite** y el registro de auditoría usa un archivo documental **NoSQL JSONL**.
+Aplicación full-stack construida con **Flask** en el backend y **Vue.js 3** en el frontend. Integra autenticación con **OAuth 2.0 Authorization Code** usando **Keycloak** como proveedor externo, una base **relacional** para el dominio principal y un almacenamiento **NoSQL** para trazabilidad y auditoría.
 
-## 1. Tecnologías
+## Resumen técnico
 
-- Python 3.10+
-- Flask 3
-- Flask-CORS
-- Requests + PyJWT para OpenID Connect con Keycloak
-- SQLite como base de datos SQL
-- JSONL como log NoSQL
-- Frontend Vue.js 3 servido desde Flask
-- Pytest para pruebas
-- Postman para registro y prueba de endpoints
-- Keycloak (standalone, sin Docker) como Identity Provider OIDC, Authorization Code Flow, PKCE S256 y token local Bearer para API
+- Backend: Flask 3 + Flask-CORS + Requests + PyJWT.
+- Frontend: SPA en Vue.js 3 servida desde Flask.
+- Base relacional: SQLite para usuarios, pedidos, productos, inventario, pagos y sesiones.
+- Base NoSQL: JSONL para logs, auditoría y eventos flexibles.
+- OAuth 2.0: Keycloak como Authorization Server externo.
+- Pruebas: Pytest.
+- Prueba de API: Postman.
 
-## 2. Instalación
+## Arquitectura
+
+1. El usuario inicia sesión desde el frontend.
+2. El frontend redirige a Keycloak.
+3. Keycloak autentica al usuario y devuelve un `code` al callback del backend.
+4. El backend intercambia ese `code` por tokens en server-to-server.
+5. El backend valida el token con JWKS y protege los endpoints.
+6. El frontend consume la API y solo muestra los datos del usuario autenticado.
+
+## Bases de datos
+
+### SQLite
+
+Se usa para la información estructurada del negocio:
+
+- usuarios y roles
+- productos y categorías
+- mesas y pedidos
+- detalle de pedidos
+- transacciones y pagos
+- inventario y movimientos
+- cuentas OAuth vinculadas al usuario local
+- sesiones de API
+
+### JSONL NoSQL
+
+Se usa para datos flexibles y de trazabilidad:
+
+- logs de autenticación OAuth
+- auditoría de cambios y operaciones
+- eventos de integración
+- historial operativo sin esquema rígido
+
+La justificación es separar datos transaccionales del dominio de eventos variables o de auditoría, evitando sobrecargar la base relacional con registros que crecen rápido y no siempre tienen la misma estructura.
+
+## OAuth 2.0 con Keycloak
+
+El proveedor de identidad es **Keycloak** y se usa el flujo **Authorization Code** con **PKCE**.
+
+### Flujo esperado
+
+1. El usuario hace clic en login.
+2. La app redirige a Keycloak.
+3. El usuario se autentica y acepta el consentimiento.
+4. Keycloak devuelve el `code` al backend.
+5. El backend intercambia el `code` por tokens.
+6. El backend valida la firma del token con JWKS, además de `iss`, `aud` y expiración.
+7. La app usa el identificador del usuario (`sub`) para devolver solo sus propios datos.
+
+### Por qué Keycloak
+
+- Permite demostrar un proveedor real de terceros.
+- Soporta Authorization Code, PKCE, JWKS y logout de sesión.
+- Facilita explicar el flujo completo sin implementar un servidor OAuth propio.
+
+## Docker de Keycloak
+
+Keycloak corre en Docker para simplificar la demo y dejar el arranque reproducible.
 
 ```bash
-cd estacion-pedidos-fixed
+docker compose -f docker-compose.keycloak.yml up -d
+```
+
+Luego abre:
+
+```txt
+http://localhost:8080
+```
+
+Usa las credenciales de administrador definidas en el compose, crea el realm y el client, y copia el nuevo `client secret` generado por Keycloak. Ese valor se pega en tu archivo `.env`.
+
+## Variables de entorno OAuth
+
+```env
+KEYCLOAK_SERVER_URL=http://localhost:8080
+KEYCLOAK_REALM=estacion-pedidos
+KEYCLOAK_CLIENT_ID=estacion-pedidos-api
+KEYCLOAK_CLIENT_SECRET=PEGAR_AQUI_EL_CLIENT_SECRET_GENERADO_EN_KEYCLOAK
+KEYCLOAK_REDIRECT_URI=http://localhost:8000/api/auth/oidc/callback
+KEYCLOAK_SCOPE=openid email profile
+```
+
+## Instalación y ejecución
+
+```bash
 python -m venv venv
-venv\Scripts\activate       # Windows
-# source venv/bin/activate   # Linux/macOS
+venv\Scripts\activate
 pip install -r requirements.txt
-# opcional para login real: levantar Keycloak (ver docs/keycloak_api.md) y luego:
-# copy .env.example .env   # Windows
-# cp .env.example .env     # Linux/macOS
+copy .env.example .env
 python -m app.seed
 python run.py
 ```
 
-## 3. Accesos
+Si ya levantaste Keycloak con Docker, completa en `.env` el `KEYCLOAK_CLIENT_SECRET` nuevo que te genere el client.
+
+## Accesos
 
 - API: http://localhost:8000/api/health
-- Frontend/login primero: http://localhost:8000/app
+- Frontend: http://localhost:8000/app
 - Base de datos: `data/estacion_pedidos.db`
 - Log NoSQL: `data/logs_nosql.jsonl`
-- Configuración Keycloak: `GET /api/auth/config`
-- Frontend con login Keycloak/demo: `http://localhost:8000/app`
+- Configuración OAuth: `GET /api/auth/config`
 
-## 4. Endpoints CRUD por tabla
+## Endpoints clave
 
-Todas las tablas tienen CRUD con el mismo patrón:
-
-```http
-GET    /api/<tabla>
-GET    /api/<tabla>/<id>
-POST   /api/<tabla>
-PUT    /api/<tabla>/<id>
-PATCH  /api/<tabla>/<id>
-DELETE /api/<tabla>/<id>
-```
-
-Tablas disponibles:
-
-- roles
-- usuarios
-- categorias
-- mesas
-- productos
-- inventario
-- pedidos
-- pedido_detalles
-- transacciones
-- inventario_movimientos
-- fondos_sociales
-- integraciones
-- oauth_cuentas
-- sesiones_api
-
-## 5. Endpoints funcionales
-
-```http
-POST  /api/funcionalidad/pedidos
-PATCH /api/funcionalidad/pedidos/<id_pedido>/estado
-POST  /api/funcionalidad/pedidos/<id_pedido>/pago
-POST  /api/funcionalidad/inventario/ajuste
-GET   /api/funcionalidad/pedidos/<id_pedido>/auditoria
-```
-
-
-## 5.1. Endpoints de búsqueda
-
-```http
-GET /api/productos/disponibles?limit=100
-GET /api/productos/buscar?q=hamburguesa&limit=50
-```
-
-El endpoint de búsqueda filtra productos activos con stock disponible por nombre, descripción o categoría.
-
-## 5.2. Autenticación OIDC con Keycloak
-
-La aplicación incluye autenticación con **Keycloak** (OpenID Connect) mediante Authorization Code Flow con PKCE S256, validación de state CSRF, verificación del `id_token` vía JWKS y emisión de token local Bearer para consumir endpoints protegidos. El logout invalida la sesión local y, cuando corresponde, cierra también la sesión SSO en Keycloak.
+### Autenticación
 
 ```http
 GET  /api/auth/config
@@ -106,30 +132,19 @@ GET  /api/auth/protegido
 POST /api/auth/logout
 ```
 
-Para probar sin Keycloak configurado durante la presentación:
+### Funcionalidad operativa
 
 ```http
-POST /api/auth/demo-login
-GET  /api/auth/protegido
-Authorization: Bearer <access_token>
+POST  /api/funcionalidad/pedidos
+PATCH /api/funcionalidad/pedidos/<id_pedido>/estado
+POST  /api/funcionalidad/pedidos/<id_pedido>/pago
+POST  /api/funcionalidad/inventario/ajuste
+GET   /api/funcionalidad/pedidos/<id_pedido>/auditoria
+GET   /api/productos/disponibles?limit=100
+GET   /api/productos/buscar?q=hamburguesa&limit=50
 ```
 
-Para usar Keycloak real (instalación standalone sin Docker, creación de realm y client detallada en `docs/keycloak_api.md`), copiar `.env.example` como `.env` y configurar:
-
-```env
-SECRET_KEY=cambia-esta-clave-por-una-larga-y-segura
-KEYCLOAK_SERVER_URL=http://localhost:8080
-KEYCLOAK_REALM=estacion-pedidos
-KEYCLOAK_CLIENT_ID=estacion-pedidos-api
-KEYCLOAK_CLIENT_SECRET=COLOCA_AQUI_TU_CLIENT_SECRET_DE_KEYCLOAK
-KEYCLOAK_REDIRECT_URI=http://localhost:8000/api/auth/oidc/callback
-KEYCLOAK_SCOPE=openid email profile
-OAUTH_DEFAULT_ROLE_ID=2
-```
-
-Más detalle: `docs/keycloak_api.md`.
-
-## 6. Reportes
+### Reportes
 
 ```http
 GET /api/reportes/ventas
@@ -139,42 +154,27 @@ GET /api/reportes/pedidos-por-estado
 GET /api/reportes/fondo-social
 ```
 
-## 7. Trabajos futuros
+### Integraciones
 
 ```http
-GET  /api/trabajos-futuros
-POST /api/trabajos-futuros/sunat/facturacion/simular
-POST /api/trabajos-futuros/delivery/pedidosya/simular
-POST /api/trabajos-futuros/delivery/rappi/simular
-POST /api/trabajos-futuros/contabilidad/exportar/simular
-```
+GET  /api/sunat/config
+GET  /api/sunat/ruc/<ruc>
+GET  /api/sunat/dni/<dni>
+GET  /api/sunat/comprobantes
+POST /api/sunat/comprobantes
+POST /api/sunat/pedidos/<id_pedido>/boleta
+POST /api/sunat/pedidos/<id_pedido>/factura
+```## Qué decir en la demo
 
-## 8. Pruebas
+## Pruebas
 
 ```bash
 pytest -q
-# Resultado validado en esta versión: 12 passed
 ```
-
-## 9. Subir a GitHub
-
-```bash
-git init
-git add .
-git commit -m "Backend Flask Estación de Pedidos con Keycloak OIDC"
-git branch -M main
-git remote add origin https://github.com/SebasULS/estacion-pedidos.git
-git push -u origin main
-```
-
-Luego, colocar el enlace del repositorio en el informe.
-
 
 ## Frontend Vue.js
 
-El frontend fue actualizado a **Vue.js 3** y se sirve desde Flask sin proceso de compilación adicional.
-
-Ruta de acceso:
+El frontend se sirve desde Flask sin compilación adicional y la ruta principal es:
 
 ```txt
 http://localhost:8000/app
@@ -182,94 +182,3 @@ http://localhost:8000/app
 
 Al abrir esta ruta, Vue muestra primero la pantalla de login. El dashboard y los módulos operativos se cargan solo después de iniciar sesión con Keycloak o con el token demo de API.
 
-Módulos disponibles en la interfaz Vue:
-
-- Pantalla inicial de login (Keycloak) antes de acceder a la aplicación.
-- Dashboard operativo.
-- Mozo: búsqueda de productos, catálogo visual, carrito y registro de pedidos.
-- Pedidos: historial, cambio de estado y auditoría.
-- Inventario: stock, ajustes y movimientos.
-- Pagos: confirmación de pagos.
-- Reportes: ventas, productos más vendidos, pedidos por estado, stock bajo y fondo social.
-- Integraciones: SUNAT, PedidosYa, Rappi y contabilidad como trabajos futuros.
-- CRUD API: panel para probar endpoints de todas las tablas.
-- Logs NoSQL JSONL.
-- Login con Keycloak (OIDC), PKCE, token demo y cierre de sesión.
-
-Archivos modificados:
-
-```txt
-frontend/index.html
-frontend/app.js
-frontend/styles.css
-frontend/README_FRONTEND.md
-```
-
-
-## 10. API SUNAT con `personalId` + `personaToken`
-
-Se agregó un módulo realista de facturación electrónica para emitir boletas y facturas desde pedidos o desde un JSON manual. La base de datos principal sigue siendo SQL y los eventos de emisión, consulta o anulación se registran en el log NoSQL JSONL.
-
-### Variables de entorno
-
-```env
-SUNAT_API_REAL=false
-SUNAT_API_ENV=DESARROLLO
-SUNAT_API_BASE_URL=https://api.tu-proveedor-sunat.com
-SUNAT_PERSONAL_ID=tu-personal-id
-SUNAT_PERSONA_TOKEN=tu-persona-token
-SUNAT_EMITIR_PATH=/api/rest/documentos
-SUNAT_CONSULTAR_PATH=/api/rest/documentos/consultar
-SUNAT_ANULAR_PATH=/api/rest/documentos/anular
-SUNAT_SERIE_BOLETA=B001
-SUNAT_SERIE_FACTURA=F001
-```
-
-En `SUNAT_API_REAL=false`, el backend responde en modo desarrollo/simulado para exposición. En `SUNAT_API_REAL=true`, Flask envía el payload al proveedor configurado usando estos headers:
-
-```http
-personalId: <SUNAT_PERSONAL_ID>
-personaToken: <SUNAT_PERSONA_TOKEN>
-Authorization: Bearer <SUNAT_PERSONA_TOKEN>
-```
-
-### Endpoints SUNAT agregados
-
-```http
-GET  /api/sunat/config
-GET  /api/sunat/ruc/<ruc>
-GET  /api/sunat/dni/<dni>
-GET  /api/sunat/comprobantes
-GET  /api/sunat/comprobantes/<id_comprobante>
-POST /api/sunat/comprobantes
-POST /api/sunat/pedidos/<id_pedido>/boleta
-POST /api/sunat/pedidos/<id_pedido>/factura
-POST /api/sunat/comprobantes/<id_comprobante>/consultar
-POST /api/sunat/comprobantes/<id_comprobante>/anular
-```
-
-### Ejemplo: emitir boleta manual
-
-```json
-{
-  "tipo_comprobante": "boleta",
-  "cliente": {
-    "tipo_documento": "1",
-    "numero_documento": "00000000",
-    "nombre": "Cliente varios",
-    "direccion": "Arequipa - Perú"
-  },
-  "items": [
-    { "descripcion": "Menú demo", "cantidad": 1, "precio_unitario": 12, "subtotal": 12 }
-  ],
-  "subtotal": 12,
-  "igv": 0,
-  "total": 12
-}
-```
-
-### Tabla SQL agregada
-
-- `comprobantes_electronicos`: almacena comprobantes emitidos, serie, número, cliente, totales, estado SUNAT, enlaces PDF/XML/CDR y JSON enviado/respondido.
-
-El frontend Vue ahora incluye el módulo **Facturación SUNAT**, antes de la sección de integraciones.

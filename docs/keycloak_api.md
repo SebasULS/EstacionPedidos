@@ -14,41 +14,19 @@ El backend usa **OAuth 2.0 Authorization Code Flow con PKCE** contra un realm de
 - Cierre de sesión SSO en Keycloak (`end_session_endpoint`) usando el `refresh_token`, cuando el login fue por Keycloak.
 - Registro de eventos OIDC en log NoSQL JSONL.
 
-## 1. Instalar Keycloak sin Docker
+## 1. Levantar Keycloak con Docker
 
-Keycloak se distribuye como un paquete standalone basado en Quarkus. No se necesita Docker: solo Java.
+La forma recomendada en este proyecto es levantar Keycloak con Docker para simplificar la demo y repetir el entorno en cualquier máquina.
 
-### Requisitos
-
-- **Java 17 o 21 (JDK)**. Verifica con `java -version`.
-
-### Descarga e instalación
+### Levantar el contenedor
 
 ```bash
-# Linux / macOS
-cd ~
-curl -L -o keycloak.zip https://github.com/keycloak/keycloak/releases/download/26.0.7/keycloak-26.0.7.zip
-unzip keycloak.zip
-cd keycloak-26.0.7
+docker compose -f docker-compose.keycloak.yml up -d
 ```
 
-En Windows, descarga el `.zip` desde https://www.keycloak.org/downloads, descomprímelo y usa `bin\kc.bat` en vez de `bin/kc.sh`.
+Esto levanta Keycloak en `http://localhost:8080` con un volumen persistente para los datos del entorno de desarrollo. La primera vez ya queda creado el usuario administrador definido en el compose.
 
-> Revisa en la página de descargas cuál es la versión más reciente; el comando anterior es un ejemplo con una versión concreta.
-
-### Arrancar en modo desarrollo
-
-```bash
-# Linux / macOS
-bin/kc.sh start-dev
-
-# Windows
-bin\kc.bat start-dev
-```
-
-Esto levanta Keycloak en `http://localhost:8080` con base de datos embebida (H2), ideal para desarrollo local. La primera vez pedirá crear un usuario administrador (o defínelo antes con las variables `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD`).
-
-Deja esta terminal corriendo; Flask correrá en otra terminal/puerto (8000) como siempre.
+Deja ese contenedor corriendo; Flask correrá en otra terminal/puerto (8000) como siempre.
 
 ## 2. Crear el Realm y el Client
 
@@ -89,7 +67,7 @@ KEYCLOAK_SCOPE=openid email profile
 OAUTH_DEFAULT_ROLE_ID=2
 ```
 
-> El `KEYCLOAK_CLIENT_SECRET` no debe subirse a GitHub. Si fue expuesto, regenéralo desde la pestaña Credentials del client en Keycloak.
+> El `KEYCLOAK_CLIENT_SECRET` no debe subirse a GitHub. Si fue expuesto, regenéralo desde la pestaña Credentials del client en Keycloak y actualiza el `.env`.
 
 ## 5. Flujo web
 
@@ -179,6 +157,6 @@ Authorization: Bearer <access_token_local>
 
 ## Notas de producción
 
-- En producción, Keycloak debe correr detrás de HTTPS (ya sea con un proxy inverso como Nginx, o el modo `start` de `kc.sh` con certificados propios) y `KEYCLOAK_SERVER_URL`/`KEYCLOAK_REDIRECT_URI` deben apuntar a esas URLs HTTPS.
-- La base de datos embebida H2 de `start-dev` no es apta para producción; para eso, Keycloak soporta PostgreSQL, MySQL, etc. configurables sin Docker.
+- En producción, Keycloak debe correr detrás de HTTPS (ya sea con un proxy inverso como Nginx o con una configuración más formal del servidor) y `KEYCLOAK_SERVER_URL`/`KEYCLOAK_REDIRECT_URI` deben apuntar a esas URLs HTTPS.
+- El entorno Docker de este proyecto es solo para desarrollo y demo; en producción conviene usar una base persistente externa y un despliegue con HTTPS.
 - Considera restringir el `Client authentication` y usar roles/scopes de Keycloak para mapear a los roles internos del sistema (`roles`, `id_rol`) en vez de asignar siempre el rol por defecto.
